@@ -83,5 +83,4 @@ jar {
                 'Implementation-Vendor'  : mod_authors
         ])
     }
-    finalizedBy 'reobfJar'
 }
