@@ -49,3 +49,14 @@ jobs:
             fi
           done
           exit 1
+
+      - name: Upload mod JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: tutienvn-forge-1.21.10
+          path: |
+            build/libs/*.jar
+            !build/libs/*-sources.jar
+            !build/libs/*-javadoc.jar
+          if-no-files-found: error
+          retention-days: 14
