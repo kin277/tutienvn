@@ -3,6 +3,7 @@ package vn.tutienvn;
 import net.minecraftforge.fml.common.Mod;
 import vn.tutienvn.dao.GreatDaoRegistry;
 import vn.tutienvn.perception.PerceptionRegistry;
+import vn.tutienvn.progression.ProgressionCatalog;
 import vn.tutienvn.world.WorldLoreRegistry;
 
 import java.io.IOException;
@@ -18,6 +19,10 @@ public class TuTienVN {
         try {
             greatDaos = GreatDaoRegistry.load();
             LOGGER.log(System.Logger.Level.INFO, "Loaded {0} Great Dao definitions.", greatDaos.size());
+            LOGGER.log(System.Logger.Level.INFO,
+                    "Loaded progression catalogue: {0} planes, {1} item grades, {2} weapon types, {3} equipment slots.",
+                    ProgressionCatalog.planes().size(), ProgressionCatalog.itemGrades().size(),
+                    ProgressionCatalog.weaponTypes().size(), ProgressionCatalog.equipmentSlots().size());
             LOGGER.log(System.Logger.Level.INFO,
                     "Loaded {0} perception artefacts, {1} regions and {2} races.",
                     PerceptionRegistry.concealmentArtifacts().size() + PerceptionRegistry.appraisalArtifacts().size(),
