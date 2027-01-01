@@ -1,6 +1,5 @@
 package vn.tutienvn.dao;
 
-import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -14,36 +13,45 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-/** Loads and validates the bundled Great Dao catalogue. */
+/** Loads and validates the bundled 30-file, 3,000-entry Great Dao catalogue. */
 public final class GreatDaoRegistry {
     public static final int EXPECTED_COUNT = 3_000;
-    public static final String RESOURCE = "/data/tutienvn/daos/great_daos.json";
-    private final List<GreatDaoDefinition> daos;
+    private static final String ROOT = "/data/tutienvn/daos/";
+    private static final String[] GROUP_FILES = {
+            "01_elemental.json", "02_yinyang.json", "03_life_death.json",
+            "04_reincarnation.json", "05_karma.json", "06_time.json", "07_space.json",
+            "08_sword.json", "09_weapon.json", "10_elemental_ext.json", "11_blood.json",
+            "12_devour.json", "13_body.json", "14_soul.json", "15_mind_dream.json",
+            "16_formation.json", "17_alchemy.json", "18_craft.json", "19_talisman.json",
+            "20_beast.json", "21_dragon_phoenix.json", "22_demon.json", "23_void.json",
+            "24_chaos.json", "25_destruction.json", "26_creation.json", "27_heaven.json",
+            "28_origin.json", "29_eternity.json", "30_transcendence.json"
+    };
 
+    private final List<GreatDaoDefinition> daos;
     private GreatDaoRegistry(List<GreatDaoDefinition> daos) { this.daos = List.copyOf(daos); }
 
     public static GreatDaoRegistry load() throws IOException {
-        try (InputStream stream = GreatDaoRegistry.class.getResourceAsStream(RESOURCE)) {
-            if (stream == null) throw new IOException("Missing Great Dao data resource: " + RESOURCE);
-            JsonObject root = JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();
-            int expected = root.get("expected_count").getAsInt();
-            JsonArray entries = root.getAsJsonArray("daos");
-            List<GreatDaoDefinition> result = new ArrayList<>(entries.size());
-            for (JsonElement element : entries) result.add(parse(element.getAsJsonObject()));
-            validate(result, expected);
-            return new GreatDaoRegistry(result);
-        } catch (IllegalStateException | ClassCastException | NullPointerException ex) {
-            throw new IOException("Invalid Great Dao JSON structure", ex);
+        List<GreatDaoDefinition> result = new ArrayList<>(EXPECTED_COUNT);
+        for (String file : GROUP_FILES) {
+            try (InputStream stream = GreatDaoRegistry.class.getResourceAsStream(ROOT + file)) {
+                if (stream == null) throw new IOException("Missing Great Dao resource: " + file);
+                JsonObject root = JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();
+                for (JsonElement entry : root.getAsJsonArray("daos")) result.add(parse(entry.getAsJsonObject()));
+            } catch (IllegalStateException | ClassCastException | NullPointerException ex) {
+                throw new IOException("Invalid Great Dao JSON structure in " + file, ex);
+            }
         }
+        validate(result, EXPECTED_COUNT);
+        return new GreatDaoRegistry(result);
     }
 
     private static GreatDaoDefinition parse(JsonObject o) {
-        return new GreatDaoDefinition(
-                str(o,"id"), str(o,"name"), str(o,"group"), str(o,"grade"), str(o,"branch"),
-                str(o,"core_law"), str(o,"rarity"), str(o,"comprehension"), strings(o,"resources"),
-                strings(o,"techniques"), strings(o,"skills"), str(o,"combat_effects"),
-                strings(o,"synergies"), strings(o,"counters"), str(o,"evolution"),
-                str(o,"limits"), str(o,"plane_law"), str(o,"status"), str(o,"path"));
+        return new GreatDaoDefinition(str(o,"id"), str(o,"name"), str(o,"group"), str(o,"grade"),
+                str(o,"branch"), str(o,"core_law"), str(o,"rarity"), str(o,"comprehension"),
+                strings(o,"resources"), strings(o,"techniques"), strings(o,"skills"),
+                str(o,"combat_effects"), strings(o,"synergies"), strings(o,"counters"),
+                str(o,"evolution"), str(o,"limits"), str(o,"plane_law"), str(o,"status"), str(o,"path"));
     }
 
     private static String str(JsonObject o, String key) { return o.get(key).getAsString(); }
@@ -56,8 +64,7 @@ public final class GreatDaoRegistry {
     public static void validate(List<GreatDaoDefinition> entries, int expected) throws IOException {
         if (expected != EXPECTED_COUNT) throw new IOException("Catalogue expected_count must be " + EXPECTED_COUNT);
         if (entries.size() != expected) throw new IOException("Expected " + expected + " Great Daos, found " + entries.size());
-        Set<String> ids = new HashSet<>();
-        Set<String> names = new HashSet<>();
+        Set<String> ids = new HashSet<>(), names = new HashSet<>();
         for (GreatDaoDefinition dao : entries) {
             if (dao == null) throw new IOException("Null Great Dao entry");
             if (blank(dao.id()) || !ids.add(dao.id())) throw new IOException("Missing or duplicate Great Dao id: " + dao.id());
