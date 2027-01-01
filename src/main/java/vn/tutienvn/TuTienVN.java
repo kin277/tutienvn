@@ -2,6 +2,8 @@ package vn.tutienvn;
 
 import net.minecraftforge.fml.common.Mod;
 import vn.tutienvn.dao.GreatDaoRegistry;
+import vn.tutienvn.perception.PerceptionRegistry;
+import vn.tutienvn.world.WorldLoreRegistry;
 
 import java.io.IOException;
 
@@ -16,6 +18,10 @@ public class TuTienVN {
         try {
             greatDaos = GreatDaoRegistry.load();
             LOGGER.log(System.Logger.Level.INFO, "Loaded {0} Great Dao definitions.", greatDaos.size());
+            LOGGER.log(System.Logger.Level.INFO,
+                    "Loaded {0} perception artefacts, {1} regions and {2} races.",
+                    PerceptionRegistry.concealmentArtifacts().size() + PerceptionRegistry.appraisalArtifacts().size(),
+                    WorldLoreRegistry.regions().size(), WorldLoreRegistry.races().size());
         } catch (IOException exception) {
             throw new IllegalStateException("Unable to load the required Great Dao catalogue", exception);
         }
