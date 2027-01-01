@@ -1,6 +1,6 @@
 plugins {
     id 'java'
-    id 'net.minecraftforge.gradle' version '[7.0,7.1)'
+    id 'net.minecraftforge.gradle' version '[7.0,8.0)'
 }
 
 version = mod_version
@@ -19,7 +19,7 @@ minecraft {
 
     runs {
         configureEach {
-            workingDir = project.file('run')
+            workingDir = layout.projectDirectory.dir('run')
             systemProperties = ['forge.logging.console.level': 'debug']
 
             mods {
@@ -37,10 +37,9 @@ minecraft {
 }
 
 repositories {
-    maven {
-        name = 'MinecraftForge'
-        url = 'https://maven.minecraftforge.net'
-    }
+    minecraft.mavenizer(it)
+    maven fg.forgeMaven
+    maven fg.minecraftLibsMaven
     mavenCentral()
 }
 
