@@ -24,5 +24,17 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.3.0'
-      - name: Build mod
-        run: gradle --no-daemon build
+      - name: Build mod (retry transient download failures)
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            echo "Build attempt ${attempt}/3"
+            if gradle --no-daemon build; then
+              exit 0
+            fi
+            if [ "${attempt}" -lt 3 ]; then
+              echo "Build failed; waiting 20 seconds before retrying downloads..."
+              sleep 20
+            fi
+          done
+          exit 1
