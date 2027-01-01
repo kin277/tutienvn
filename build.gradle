@@ -20,7 +20,7 @@ minecraft {
     runs {
         configureEach {
             workingDir = project.file('run')
-            property 'forge.logging.console.level', 'debug'
+            systemProperties = ['forge.logging.console.level': 'debug']
 
             mods {
                 "${mod_id}" {
