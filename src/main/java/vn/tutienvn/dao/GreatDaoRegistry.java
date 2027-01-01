@@ -79,9 +79,27 @@ public final class GreatDaoRegistry {
                 throw new IOException("Self-referential relationship for " + dao.id());
         }
         for (GreatDaoDefinition dao : entries) {
-            for (String related : dao.synergies()) if (!ids.contains(related)) throw new IOException("Unknown synergy " + related + " in " + dao.id());
-            for (String related : dao.counters()) if (!ids.contains(related)) throw new IOException("Unknown counter " + related + " in " + dao.id());
+            for (String related : dao.synergies()) {
+                if (!resolvesRelationship(related, ids))
+                    throw new IOException("Unknown synergy " + related + " in " + dao.id());
+            }
+            for (String related : dao.counters()) {
+                if (!resolvesRelationship(related, ids))
+                    throw new IOException("Unknown counter " + related + " in " + dao.id());
+            }
         }
+    }
+
+    /**
+     * Relationship data may name either one concrete Dao ID or a group alias.
+     * A group alias (for example tutienvn:yinyang) resolves to entries whose
+     * IDs start with that alias followed by the underscore and numeric suffix.
+     */
+    private static boolean resolvesRelationship(String related, Set<String> ids) {
+        if (blank(related)) return false;
+        if (ids.contains(related)) return true;
+        String groupPrefix = related + "_";
+        return ids.stream().anyMatch(id -> id.startsWith(groupPrefix));
     }
 
     private static boolean blank(String value) { return value == null || value.isBlank(); }
