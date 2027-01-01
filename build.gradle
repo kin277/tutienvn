@@ -3,6 +3,12 @@ plugins {
     id 'net.minecraftforge.gradle' version '[7.0,8.0)'
 }
 
+fgtools {
+    configure('mavenizer') {
+        version = '0.5.25'
+    }
+}
+
 version = mod_version
 group = mod_group_id
 
