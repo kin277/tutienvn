@@ -1,8 +1,12 @@
 package vn.tutienvn;
 
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.loading.FMLEnvironment;
 import net.minecraftforge.fml.common.Mod;
+import vn.tutienvn.client.CultivationClient;
 import vn.tutienvn.cultivation.CultivationCapabilityRegistration;
 import vn.tutienvn.cultivation.CultivationEvents;
+import vn.tutienvn.cultivation.CultivationNetwork;
 import vn.tutienvn.dao.GreatDaoRegistry;
 import vn.tutienvn.perception.PerceptionRegistry;
 import vn.tutienvn.progression.ProgressionCatalog;
@@ -10,7 +14,6 @@ import vn.tutienvn.world.WorldLoreRegistry;
 
 import java.io.IOException;
 
-/** Main entry point for the TuTienVN Forge mod. */
 @Mod(TuTienVN.MOD_ID)
 public class TuTienVN {
     public static final String MOD_ID = "tutienvn";
@@ -19,7 +22,9 @@ public class TuTienVN {
 
     public TuTienVN() {
         CultivationCapabilityRegistration.register();
+        CultivationNetwork.register();
         CultivationEvents.register();
+        if (FMLEnvironment.dist == Dist.CLIENT) CultivationClient.register();
         try {
             greatDaos = GreatDaoRegistry.load();
             LOGGER.log(System.Logger.Level.INFO, "Loaded {0} Great Dao definitions.", greatDaos.size());

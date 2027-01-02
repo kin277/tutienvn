@@ -12,13 +12,14 @@ import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 
-/** Wires the first cultivation gameplay systems into Forge's 1.21.10 event buses. */
+/** Wires cultivation persistence, meditation, commands and client synchronization. */
 public final class CultivationEvents {
     private CultivationEvents() {}
 
     public static void register() {
         AttachCapabilitiesEvent.Entities.BUS.addListener(CultivationEvents::attachPlayerData);
         PlayerEvent.Clone.BUS.addListener(CultivationEvents::copyOnRespawn);
+        PlayerEvent.PlayerLoggedInEvent.BUS.addListener(CultivationEvents::onLogin);
         TickEvent.PlayerTickEvent.Post.BUS.addListener(CultivationEvents::onPlayerTick);
         RegisterCommandsEvent.BUS.addListener(CultivationEvents::registerCommands);
     }
@@ -40,16 +41,22 @@ public final class CultivationEvents {
         event.getOriginal().invalidateCaps();
     }
 
+    private static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player) {
+            player.getCapability(CultivationCapability.INSTANCE).ifPresent(data ->
+                    CultivationNetwork.sync(player, data));
+        }
+    }
+
     private static void onPlayerTick(TickEvent.PlayerTickEvent.Post event) {
         Player player = event.player();
         if (event.side().isClient() || player.level().isClientSide()) return;
         player.getCapability(CultivationCapability.INSTANCE).ifPresent(data -> {
-            boolean meditating = player.isCrouching()
-                    && player.onGround()
+            boolean meditating = player.isCrouching() && player.onGround()
                     && player.getDeltaMovement().horizontalDistanceSqr() < 0.0004D;
             if (meditating) {
-                data.tickMeditation();
-                if (data.meditationTicks() == 0) {
+                if (data.tickMeditation() && player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
+                    CultivationNetwork.sync(serverPlayer, data);
                     player.displayClientMessage(Component.literal("§bTĩnh tọa: hấp thu 1 điểm linh khí."), true);
                 }
             } else {
@@ -73,16 +80,16 @@ public final class CultivationEvents {
                     Player player = context.getSource().getPlayerOrException();
                     player.getCapability(CultivationCapability.INSTANCE).ifPresent(data -> {
                         if (data.breakThrough()) {
-                            player.displayClientMessage(Component.literal(
-                                    "§dĐột phá thành công! Cảnh giới mới: §6"
-                                            + CultivationRealms.name(data.realmIndex())), false);
+                            player.displayClientMessage(Component.literal("§dĐột phá thành công! Cảnh giới mới: §6"
+                                    + CultivationRealms.name(data.realmIndex())), false);
+                            if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
+                                CultivationNetwork.sync(serverPlayer, data);
+                            }
                         } else if (data.realmIndex() >= CultivationRealms.NAMES.length - 1) {
-                            player.displayClientMessage(Component.literal(
-                                    "§cBạn đã đạt Độ Kiếp; hệ thống phi thăng sẽ được triển khai ở giai đoạn sau."), false);
+                            player.displayClientMessage(Component.literal("§cBạn đã đạt Độ Kiếp; hệ thống phi thăng sẽ được triển khai ở giai đoạn sau."), false);
                         } else {
-                            player.displayClientMessage(Component.literal(
-                                    "§cLinh khí chưa đủ. Cần " + data.qiRequiredForNextRealm()
-                                            + " điểm để đột phá."), false);
+                            player.displayClientMessage(Component.literal("§cLinh khí chưa đủ. Cần "
+                                    + data.qiRequiredForNextRealm() + " điểm để đột phá."), false);
                         }
                     });
                     return 1;
@@ -97,19 +104,14 @@ public final class CultivationEvents {
         public <T> LazyOptional<T> getCapability(Capability<T> capability, net.minecraft.core.Direction side) {
             return CultivationCapability.resolve(capability, optional);
         }
-
         @Override
         public CompoundTag serializeNBT(net.minecraft.core.HolderLookup.Provider provider) {
             return backend.serializeNBT(provider);
         }
-
         @Override
         public void deserializeNBT(net.minecraft.core.HolderLookup.Provider provider, CompoundTag tag) {
             backend.deserializeNBT(provider, tag);
         }
-
-        private void invalidate() {
-            optional.invalidate();
-        }
+        private void invalidate() { optional.invalidate(); }
     }
 }
