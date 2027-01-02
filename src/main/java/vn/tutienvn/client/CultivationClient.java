@@ -107,6 +107,6 @@ public final class CultivationClient {
         graphics.fill(x, y, x + width, y + height, backgroundColor);
         int filled = (int) Math.round(width * Math.max(0.0D, Math.min(1.0D, progress)));
         if (filled > 0) graphics.fill(x, y, x + filled, y + height, fillColor);
-        graphics.fill(x, y, x + width, y + 1, 0x557FFFFFFF);
+        graphics.fill(x, y, x + width, y + 1, 0x557FFFFF);
     }
 }
