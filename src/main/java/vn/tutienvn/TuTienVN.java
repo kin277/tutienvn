@@ -1,6 +1,8 @@
 package vn.tutienvn;
 
 import net.minecraftforge.fml.common.Mod;
+import vn.tutienvn.cultivation.CultivationCapabilityRegistration;
+import vn.tutienvn.cultivation.CultivationEvents;
 import vn.tutienvn.dao.GreatDaoRegistry;
 import vn.tutienvn.perception.PerceptionRegistry;
 import vn.tutienvn.progression.ProgressionCatalog;
@@ -16,6 +18,8 @@ public class TuTienVN {
     private static GreatDaoRegistry greatDaos;
 
     public TuTienVN() {
+        CultivationCapabilityRegistration.register();
+        CultivationEvents.register();
         try {
             greatDaos = GreatDaoRegistry.load();
             LOGGER.log(System.Logger.Level.INFO, "Loaded {0} Great Dao definitions.", greatDaos.size());

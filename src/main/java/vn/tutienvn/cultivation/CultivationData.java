@@ -1,14 +1,10 @@
 package vn.tutienvn.cultivation;
 
+import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraftforge.common.util.INBTSerializable;
 
-/**
- * Persistent per-player cultivation progress.
- *
- * Qi is stored as long-lived player data; meditation progress is transient and
- * deliberately reset whenever the player stops meditating.
- */
+/** Persistent per-player cultivation progress. */
 public final class CultivationData implements INBTSerializable<CompoundTag> {
     private static final String REALM_KEY = "RealmIndex";
     private static final String STAGE_KEY = "RealmStage";
@@ -26,7 +22,8 @@ public final class CultivationData implements INBTSerializable<CompoundTag> {
     public int meditationTicks() { return meditationTicks; }
 
     public void addQi(long amount) {
-        if (amount > 0) spiritualQi = Math.min(Long.MAX_VALUE - amount, spiritualQi) + amount;
+        if (amount > 0) spiritualQi = spiritualQi > Long.MAX_VALUE - amount
+                ? Long.MAX_VALUE : spiritualQi + amount;
     }
 
     public boolean canBreakThrough() {
@@ -59,14 +56,14 @@ public final class CultivationData implements INBTSerializable<CompoundTag> {
     }
 
     public void copyFrom(CultivationData other) {
-        this.realmIndex = other.realmIndex;
-        this.realmStage = other.realmStage;
-        this.spiritualQi = other.spiritualQi;
-        this.meditationTicks = 0;
+        realmIndex = other.realmIndex;
+        realmStage = other.realmStage;
+        spiritualQi = other.spiritualQi;
+        meditationTicks = 0;
     }
 
     @Override
-    public CompoundTag serializeNBT() {
+    public CompoundTag serializeNBT(HolderLookup.Provider provider) {
         CompoundTag tag = new CompoundTag();
         tag.putInt(REALM_KEY, realmIndex);
         tag.putInt(STAGE_KEY, realmStage);
@@ -76,10 +73,11 @@ public final class CultivationData implements INBTSerializable<CompoundTag> {
     }
 
     @Override
-    public void deserializeNBT(CompoundTag tag) {
-        realmIndex = Math.max(0, Math.min(CultivationRealms.NAMES.length - 1, tag.getInt(REALM_KEY)));
-        realmStage = Math.max(1, Math.min(9, tag.getInt(STAGE_KEY)));
-        spiritualQi = Math.max(0L, tag.getLong(QI_KEY));
-        meditationTicks = Math.max(0, Math.min(99, tag.getInt(MEDITATION_KEY)));
+    public void deserializeNBT(HolderLookup.Provider provider, CompoundTag tag) {
+        realmIndex = Math.max(0, Math.min(CultivationRealms.NAMES.length - 1,
+                tag.getInt(REALM_KEY).orElse(0)));
+        realmStage = Math.max(1, Math.min(9, tag.getInt(STAGE_KEY).orElse(1)));
+        spiritualQi = Math.max(0L, tag.getLong(QI_KEY).orElse(0L));
+        meditationTicks = Math.max(0, Math.min(99, tag.getInt(MEDITATION_KEY).orElse(0)));
     }
 }

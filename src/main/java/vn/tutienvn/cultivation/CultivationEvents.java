@@ -1,33 +1,37 @@
 package vn.tutienvn.cultivation;
 
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraftforge.common.capabilities.Capability;
+import net.minecraftforge.common.capabilities.ICapabilitySerializable;
+import net.minecraftforge.common.util.LazyOptional;
 import net.minecraftforge.event.AttachCapabilitiesEvent;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.common.util.LazyOptional;
-import net.minecraftforge.common.capabilities.ICapabilitySerializable;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.commands.Commands;
 
-@Mod.EventBusSubscriber(modid = "tutienvn")
+/** Wires the first cultivation gameplay systems into Forge's 1.21.10 event buses. */
 public final class CultivationEvents {
     private CultivationEvents() {}
 
-    @SubscribeEvent
-    public static void attachPlayerData(AttachCapabilitiesEvent<Entity> event) {
-        if (!(event.getObject() instanceof Player)) return;
+    public static void register() {
+        AttachCapabilitiesEvent.Entities.BUS.addListener(CultivationEvents::attachPlayerData);
+        PlayerEvent.Clone.BUS.addListener(CultivationEvents::copyOnRespawn);
+        TickEvent.PlayerTickEvent.Post.BUS.addListener(CultivationEvents::onPlayerTick);
+        RegisterCommandsEvent.BUS.addListener(CultivationEvents::registerCommands);
+    }
+
+    private static void attachPlayerData(AttachCapabilitiesEvent.Entities event) {
+        Entity entity = event.getObject();
+        if (!(entity instanceof Player)) return;
         CultivationProvider provider = new CultivationProvider();
         event.addCapability(CultivationCapability.ID, provider);
         event.addListener(provider::invalidate);
     }
 
-    @SubscribeEvent
-    public static void copyOnRespawn(PlayerEvent.Clone event) {
+    private static void copyOnRespawn(PlayerEvent.Clone event) {
         if (!event.isWasDeath()) return;
         event.getOriginal().reviveCaps();
         event.getOriginal().getCapability(CultivationCapability.INSTANCE).ifPresent(oldData ->
@@ -36,10 +40,9 @@ public final class CultivationEvents {
         event.getOriginal().invalidateCaps();
     }
 
-    @SubscribeEvent
-    public static void onPlayerTick(TickEvent.PlayerTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || event.player.level().isClientSide()) return;
-        Player player = event.player;
+    private static void onPlayerTick(TickEvent.PlayerTickEvent.Post event) {
+        Player player = event.player();
+        if (event.side().isClient() || player.level().isClientSide()) return;
         player.getCapability(CultivationCapability.INSTANCE).ifPresent(data -> {
             boolean meditating = player.isCrouching()
                     && player.onGround()
@@ -55,21 +58,18 @@ public final class CultivationEvents {
         });
     }
 
-    @SubscribeEvent
-    public static void registerCommands(RegisterCommandsEvent event) {
-        event.getDispatcher().register(Commands.literal("tutienvn")
-                .then(Commands.literal("status").executes(context -> {
+    private static void registerCommands(RegisterCommandsEvent event) {
+        event.getDispatcher().register(net.minecraft.commands.Commands.literal("tutienvn")
+                .then(net.minecraft.commands.Commands.literal("status").executes(context -> {
                     Player player = context.getSource().getPlayerOrException();
-                    player.getCapability(CultivationCapability.INSTANCE).ifPresent(data -> {
-                        String realm = CultivationRealms.name(data.realmIndex());
-                        player.displayClientMessage(Component.literal(
-                                "§6[" + realm + "] §fLinh khí: §b" + data.spiritualQi()
-                                        + "§7 / §b" + data.qiRequiredForNextRealm()
-                                        + " §8| §7Bấm Shift và đứng yên để tĩnh tọa."), false);
-                    });
+                    player.getCapability(CultivationCapability.INSTANCE).ifPresent(data ->
+                            player.displayClientMessage(Component.literal(
+                                    "§6[" + CultivationRealms.name(data.realmIndex()) + "] §fLinh khí: §b"
+                                            + data.spiritualQi() + "§7 / §b" + data.qiRequiredForNextRealm()
+                                            + " §8| §7Giữ Shift và đứng yên để tĩnh tọa."), false));
                     return 1;
                 }))
-                .then(Commands.literal("breakthrough").executes(context -> {
+                .then(net.minecraft.commands.Commands.literal("breakthrough").executes(context -> {
                     Player player = context.getSource().getPlayerOrException();
                     player.getCapability(CultivationCapability.INSTANCE).ifPresent(data -> {
                         if (data.breakThrough()) {
@@ -77,7 +77,8 @@ public final class CultivationEvents {
                                     "§dĐột phá thành công! Cảnh giới mới: §6"
                                             + CultivationRealms.name(data.realmIndex())), false);
                         } else if (data.realmIndex() >= CultivationRealms.NAMES.length - 1) {
-                            player.displayClientMessage(Component.literal("§cBạn đã đạt Độ Kiếp; hệ thống phi thăng sẽ được triển khai ở giai đoạn sau."), false);
+                            player.displayClientMessage(Component.literal(
+                                    "§cBạn đã đạt Độ Kiếp; hệ thống phi thăng sẽ được triển khai ở giai đoạn sau."), false);
                         } else {
                             player.displayClientMessage(Component.literal(
                                     "§cLinh khí chưa đủ. Cần " + data.qiRequiredForNextRealm()
@@ -93,19 +94,18 @@ public final class CultivationEvents {
         private final LazyOptional<CultivationData> optional = LazyOptional.of(() -> backend);
 
         @Override
-        public <T> LazyOptional<T> getCapability(net.minecraftforge.common.capabilities.Capability<T> capability,
-                                                  net.minecraft.core.Direction side) {
+        public <T> LazyOptional<T> getCapability(Capability<T> capability, net.minecraft.core.Direction side) {
             return CultivationCapability.resolve(capability, optional);
         }
 
         @Override
-        public CompoundTag serializeNBT() {
-            return backend.serializeNBT();
+        public CompoundTag serializeNBT(net.minecraft.core.HolderLookup.Provider provider) {
+            return backend.serializeNBT(provider);
         }
 
         @Override
-        public void deserializeNBT(CompoundTag tag) {
-            backend.deserializeNBT(tag);
+        public void deserializeNBT(net.minecraft.core.HolderLookup.Provider provider, CompoundTag tag) {
+            backend.deserializeNBT(provider, tag);
         }
 
         private void invalidate() {
