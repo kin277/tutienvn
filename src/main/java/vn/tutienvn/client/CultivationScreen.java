@@ -25,7 +25,10 @@ public final class CultivationScreen extends Screen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        renderBackground(graphics, mouseX, mouseY, partialTick);
+        // Do not call Screen.renderBackground here: in 1.21.10 it requests a
+        // blur pass, which may already have been requested during this frame.
+        // A simple dim overlay is stable and avoids the duplicate-blur crash.
+        graphics.fill(0, 0, width, height, 0x99000000);
         int left = width / 2 - 130;
         int top = height / 2 - 70;
         graphics.fill(left, top, left + 260, top + 104, 0xE8202533);

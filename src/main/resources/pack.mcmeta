@@ -1,6 +1,7 @@
 {
   "pack": {
-    "description": "TuTienVN resources",
-    "pack_format": 75
+    "description": "TuTienVN resources for Minecraft 1.21.10",
+    "min_format": [69, 0],
+    "max_format": [69, 0]
   }
 }
