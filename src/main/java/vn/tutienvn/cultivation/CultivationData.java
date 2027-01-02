@@ -10,16 +10,31 @@ public final class CultivationData implements INBTSerializable<CompoundTag> {
     private static final String STAGE_KEY = "RealmStage";
     private static final String QI_KEY = "SpiritualQi";
     private static final String MEDITATION_KEY = "MeditationTicks";
+    private static final String TECHNIQUE_KEY = "EquippedTechnique";
+    private static final String MASTERY_KEY = "TechniqueMastery";
 
     private int realmIndex;
     private int realmStage = 1;
     private long spiritualQi;
     private int meditationTicks;
+    private String techniqueId = TechniqueRegistry.startingTechnique().id();
+    private int techniqueMastery;
 
     public int realmIndex() { return realmIndex; }
     public int realmStage() { return realmStage; }
     public long spiritualQi() { return spiritualQi; }
     public int meditationTicks() { return meditationTicks; }
+    public String techniqueId() { return techniqueId; }
+    public int techniqueMastery() { return techniqueMastery; }
+
+    public boolean setTechnique(String id) {
+        if (TechniqueRegistry.find(id).isEmpty()) return false;
+        techniqueId = id;
+        return true;
+    }
+    public void addTechniqueMastery(int amount) {
+        if (amount > 0) techniqueMastery = Math.min(1000, techniqueMastery + amount);
+    }
 
     public void addQi(long amount) {
         if (amount > 0) spiritualQi = spiritualQi > Long.MAX_VALUE - amount
@@ -53,6 +68,8 @@ public final class CultivationData implements INBTSerializable<CompoundTag> {
         realmIndex = other.realmIndex;
         realmStage = other.realmStage;
         spiritualQi = other.spiritualQi;
+        techniqueId = other.techniqueId;
+        techniqueMastery = other.techniqueMastery;
         meditationTicks = 0;
     }
 
@@ -63,6 +80,8 @@ public final class CultivationData implements INBTSerializable<CompoundTag> {
         tag.putInt(STAGE_KEY, realmStage);
         tag.putLong(QI_KEY, spiritualQi);
         tag.putInt(MEDITATION_KEY, meditationTicks);
+        tag.putString(TECHNIQUE_KEY, techniqueId);
+        tag.putInt(MASTERY_KEY, techniqueMastery);
         return tag;
     }
 
@@ -72,5 +91,8 @@ public final class CultivationData implements INBTSerializable<CompoundTag> {
         realmStage = Math.max(1, Math.min(9, tag.getInt(STAGE_KEY).orElse(1)));
         spiritualQi = Math.max(0L, tag.getLong(QI_KEY).orElse(0L));
         meditationTicks = Math.max(0, Math.min(99, tag.getInt(MEDITATION_KEY).orElse(0)));
+        techniqueId = tag.getString(TECHNIQUE_KEY).orElse(TechniqueRegistry.startingTechnique().id());
+        if (TechniqueRegistry.find(techniqueId).isEmpty()) techniqueId = TechniqueRegistry.startingTechnique().id();
+        techniqueMastery = Math.max(0, Math.min(1000, tag.getInt(MASTERY_KEY).orElse(0)));
     }
 }

@@ -22,6 +22,7 @@ public final class CultivationEvents {
         PlayerEvent.PlayerLoggedInEvent.BUS.addListener(CultivationEvents::onLogin);
         TickEvent.PlayerTickEvent.Post.BUS.addListener(CultivationEvents::onPlayerTick);
         RegisterCommandsEvent.BUS.addListener(CultivationEvents::registerCommands);
+        CultivationCombatEvents.register();
     }
 
     private static void attachPlayerData(AttachCapabilitiesEvent.Entities event) {
@@ -76,15 +77,33 @@ public final class CultivationEvents {
                                             + " §8| §7Giữ Shift và đứng yên để tĩnh tọa."), false));
                     return 1;
                 }))
+                .then(net.minecraft.commands.Commands.literal("technique")
+                        .then(net.minecraft.commands.Commands.argument("id",
+                                com.mojang.brigadier.arguments.StringArgumentType.word())
+                                .suggests((context, builder) -> {
+                                    TechniqueRegistry.all().forEach(value -> builder.suggest(value.id()));
+                                    return builder.buildFuture();
+                                }).executes(context -> {
+                                    Player player = context.getSource().getPlayerOrException();
+                                    String id = com.mojang.brigadier.arguments.StringArgumentType.getString(context, "id");
+                                    player.getCapability(CultivationCapability.INSTANCE).ifPresent(data -> {
+                                        if (data.setTechnique(id)) {
+                                            player.displayClientMessage(Component.literal("§bĐã trang bị công pháp: §f"
+                                                    + TechniqueRegistry.find(id).orElseThrow().name()), false);
+                                            if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer)
+                                                CultivationNetwork.sync(serverPlayer, data);
+                                        } else player.displayClientMessage(Component.literal("§cKhông tìm thấy công pháp."), false);
+                                    });
+                                    return 1;
+                                })))
                 .then(net.minecraft.commands.Commands.literal("breakthrough").executes(context -> {
                     Player player = context.getSource().getPlayerOrException();
                     player.getCapability(CultivationCapability.INSTANCE).ifPresent(data -> {
                         if (data.breakThrough()) {
                             player.displayClientMessage(Component.literal("§dĐột phá thành công! Cảnh giới mới: §6"
                                     + CultivationRealms.name(data.realmIndex())), false);
-                            if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
+                            if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer)
                                 CultivationNetwork.sync(serverPlayer, data);
-                            }
                         } else if (data.realmIndex() >= CultivationRealms.NAMES.length - 1) {
                             player.displayClientMessage(Component.literal("§cBạn đã đạt Độ Kiếp; hệ thống phi thăng sẽ được triển khai ở giai đoạn sau."), false);
                         } else {

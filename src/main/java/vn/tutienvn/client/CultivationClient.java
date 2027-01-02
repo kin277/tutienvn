@@ -17,6 +17,7 @@ import org.lwjgl.glfw.GLFW;
 import vn.tutienvn.cultivation.CultivationClientData;
 import vn.tutienvn.cultivation.CultivationNetwork;
 import vn.tutienvn.cultivation.CultivationRealms;
+import vn.tutienvn.cultivation.TechniqueRegistry;
 
 /** Survival-only cultivation HUD and inventory entry point. */
 public final class CultivationClient {
@@ -38,8 +39,6 @@ public final class CultivationClient {
 
     private static void onScreenOpening(ScreenEvent.Opening event) {
         Minecraft mc = Minecraft.getInstance();
-        // Creative uses CreativeModeInventoryScreen, not InventoryScreen. Only
-        // intercept the ordinary survival inventory and leave Creative untouched.
         if (event.getNewScreen() instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen
                 && mc.player != null && mc.gameMode != null
                 && mc.gameMode.getPlayerMode() == GameType.SURVIVAL) {
@@ -70,63 +69,55 @@ public final class CultivationClient {
                 || mc.gameMode.getPlayerMode() != GameType.SURVIVAL) return;
 
         var player = mc.player;
-        final int x = 6, y = 6, w = 158, h = 55;
-        final int gold = 0xFFE5C47D;
-        final int mutedGold = 0xFF8D7044;
+        final int x = 5, y = 5, w = 132, h = 43;
+        final int gold = 0xFFE4C47C;
+        g.fill(x + 2, y + 2, x + w + 2, y + h + 3, 0x48000000);
+        g.fill(x, y, x + w, y + h, 0xD9101B29);
+        g.fill(x + 1, y + 1, x + w - 1, y + h - 1, 0xA9213040);
+        g.fill(x, y, x + w, y + 1, gold);
+        g.fill(x, y + h - 1, x + w, y + h, 0xFF80663F);
 
-        // Compact portrait/status block: health, cultivation Qi and vanilla XP.
-        g.fill(x + 2, y + 3, x + w + 2, y + h + 3, 0x50000000);
-        g.fill(x, y, x + w, y + h, 0xE5101723);
-        g.fill(x + 1, y + 1, x + w - 1, y + h - 1, 0xA91B2938);
-        g.fill(x, y, x + w, y + 2, gold);
-        g.fill(x, y + h - 2, x + w, y + h, mutedGold);
-        g.fill(x, y, x + 2, y + h, mutedGold);
-        g.fill(x + w - 2, y, x + w, y + h, mutedGold);
-
-        g.fill(x + 7, y + 8, x + 31, y + 32, 0xFF101B2A);
-        g.fill(x + 8, y + 9, x + 30, y + 10, gold);
-        g.drawCenteredString(mc.font, Component.literal("道"), x + 19, y + 15, 0xFFFFE5A8);
-
-        int textX = x + 37;
+        g.fill(x + 6, y + 7, x + 27, y + 28, 0xFF111A25);
+        g.drawCenteredString(mc.font, Component.literal("道"), x + 16, y + 13, 0xFFFFE8B2);
         String playerName = player.getName().getString();
-        if (playerName.length() > 15) playerName = playerName.substring(0, 15);
-        g.drawString(mc.font, Component.literal(playerName), textX, y + 5, 0xFFF4EAD5, false);
+        if (playerName.length() > 12) playerName = playerName.substring(0, 12);
+        g.drawString(mc.font, Component.literal(playerName), x + 33, y + 4, 0xFFF4EAD5, false);
         g.drawString(mc.font, Component.literal(CultivationRealms.name(CultivationClientData.realm())
-                + " · T" + CultivationClientData.stage()), textX, y + 16, gold, false);
-
-        int barW = 112;
-        drawBar(g, textX, y + 29, barW, 5,
-                player.getHealth() / Math.max(1.0F, player.getMaxHealth()),
-                0xFFE65D61, 0xFF48242D);
-        g.drawString(mc.font, Component.literal("HP " + Math.round(player.getHealth())
-                + "/" + Math.round(player.getMaxHealth())), textX, y + 35, 0xFFEBD9D5, false);
-
-        drawBar(g, x + 8, y + 45, 93, 5,
+                + " · " + CultivationClientData.stage()), x + 33, y + 15, gold, false);
+        bar(g, x + 33, y + 27, 91, 4,
+                player.getHealth() / Math.max(1.0F, player.getMaxHealth()), 0xFFE15C65, 0xFF48242D);
+        bar(g, x + 6, y + 34, 118, 4,
                 CultivationClientData.qi() / (double)Math.max(1L, CultivationClientData.required()),
-                0xFF48C6D5, 0xFF193C4A);
-        g.drawString(mc.font, Component.literal("Linh khí"), x + 105, y + 43, 0xFFA5EAF0, false);
-        drawBar(g, x + 105, y + 51, 45, 2, player.experienceProgress,
-                0xFF9BD36B, 0xFF263B27);
+                0xFF42C4D3, 0xFF183B49);
 
-        // A separate tiny location readout is useful while exploring, without
-        // pretending to be a minimap or taking over the vanilla screen.
         String coords = "X " + player.blockPosition().getX() + "  Z " + player.blockPosition().getZ();
-        int locationWidth = mc.font.width(coords) + 16;
-        int rx = mc.getWindow().getGuiScaledWidth() - locationWidth - 7;
-        int ry = 7;
-        g.fill(rx + 1, ry + 2, rx + locationWidth + 1, ry + 27, 0x50000000);
-        g.fill(rx, ry, rx + locationWidth, ry + 25, 0xC9101723);
-        g.fill(rx, ry, rx + locationWidth, ry + 1, mutedGold);
-        g.drawString(mc.font, Component.literal("VỊ TRÍ"), rx + 8, ry + 4, gold, false);
-        g.drawString(mc.font, Component.literal(coords), rx + 8, ry + 14, 0xFFD8E4EE, false);
+        int rw = mc.font.width(coords) + 14;
+        int rx = mc.getWindow().getGuiScaledWidth() - rw - 6;
+        g.fill(rx + 1, 6 + 2, rx + rw + 1, 29, 0x48000000);
+        g.fill(rx, 6, rx + rw, 27, 0xC9101B29);
+        g.fill(rx, 6, rx + rw, 7, gold);
+        g.drawString(mc.font, Component.literal("TỌA ĐỘ"), rx + 7, 9, gold, false);
+        g.drawString(mc.font, Component.literal(coords), rx + 7, 18, 0xFFD8E4EE, false);
+
+        // A discreet technique-progress strip sits above the hotbar, not over the hunger row.
+        String techniqueName = TechniqueRegistry.find(CultivationClientData.technique())
+                .map(TechniqueRegistry.Technique::name).orElse("Công pháp");
+        int labelWidth = mc.font.width(techniqueName);
+        int center = mc.getWindow().getGuiScaledWidth() / 2;
+        int bx = center - 61;
+        int by = mc.getWindow().getGuiScaledHeight() - 54;
+        g.fill(bx - 4, by - 11, bx + 126, by + 7, 0xA9101B29);
+        g.drawCenteredString(mc.font, Component.literal(techniqueName + " · " + CultivationClientData.mastery()),
+                center, by - 9, 0xFFE8D8B8);
+        bar(g, bx, by, 122, 4, CultivationClientData.mastery() / 1000.0D,
+                0xFFB89550, 0xFF403526);
     }
 
-    private static void drawBar(GuiGraphics g, int x, int y, int width, int height,
-                                double progress, int fillColor, int backgroundColor) {
+    private static void bar(GuiGraphics g, int x, int y, int width, int height,
+                            double progress, int fillColor, int backgroundColor) {
         g.fill(x, y, x + width, y + height, 0xFF090F18);
         g.fill(x + 1, y + 1, x + width - 1, y + height - 1, backgroundColor);
-        int innerWidth = width - 2;
-        int filled = (int)Math.round(innerWidth * Math.max(0.0D, Math.min(1.0D, progress)));
+        int filled = (int)Math.round((width - 2) * Math.max(0.0D, Math.min(1.0D, progress)));
         if (filled > 0) g.fill(x + 1, y + 1, x + 1 + filled, y + height - 1, fillColor);
     }
 }

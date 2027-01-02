@@ -29,7 +29,8 @@ public final class CultivationNetwork {
 
     public static void sync(ServerPlayer player, CultivationData data) {
         CHANNEL.send(new Snapshot(data.realmIndex(), data.realmStage(), data.spiritualQi(),
-                data.qiRequiredForNextRealm()), PacketDistributor.PLAYER.with(player));
+                data.qiRequiredForNextRealm(), data.techniqueId(), data.techniqueMastery()),
+                PacketDistributor.PLAYER.with(player));
     }
 
     public static void requestRefresh() {
@@ -37,7 +38,8 @@ public final class CultivationNetwork {
     }
 
     private static void handleSnapshot(Snapshot packet, CustomPayloadEvent.Context context) {
-        CultivationClientData.update(packet.realm(), packet.stage(), packet.qi(), packet.required());
+        CultivationClientData.update(packet.realm(), packet.stage(), packet.qi(), packet.required(),
+                packet.technique(), packet.mastery());
     }
 
     private static void handleRequest(Request packet, CustomPayloadEvent.Context context) {
@@ -46,7 +48,7 @@ public final class CultivationNetwork {
                 .ifPresent(data -> sync(player, data));
     }
 
-    public record Snapshot(int realm, int stage, long qi, long required) {
+    public record Snapshot(int realm, int stage, long qi, long required, String technique, int mastery) {
         public static final StreamCodec<RegistryFriendlyByteBuf, Snapshot> CODEC =
                 StreamCodec.ofMember(Snapshot::encode, Snapshot::decode);
         private void encode(RegistryFriendlyByteBuf buffer) {
@@ -54,10 +56,12 @@ public final class CultivationNetwork {
             buffer.writeVarInt(stage);
             buffer.writeVarLong(qi);
             buffer.writeVarLong(required);
+            buffer.writeUtf(technique);
+            buffer.writeVarInt(mastery);
         }
         private static Snapshot decode(RegistryFriendlyByteBuf buffer) {
             return new Snapshot(buffer.readVarInt(), buffer.readVarInt(),
-                    buffer.readVarLong(), buffer.readVarLong());
+                    buffer.readVarLong(), buffer.readVarLong(), buffer.readUtf(), buffer.readVarInt());
         }
     }
 
