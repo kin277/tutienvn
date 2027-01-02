@@ -17,7 +17,10 @@ import vn.tutienvn.cultivation.CultivationClientData;
 import vn.tutienvn.cultivation.CultivationNetwork;
 import vn.tutienvn.cultivation.CultivationRealms;
 
-/** Survival-only cultivation HUD and cultivation screen keybind. */
+/**
+ * A compact cultivation status panel, deliberately limited to Survival.
+ * It never replaces vanilla inventory, hotbar, crosshair or key bindings.
+ */
 public final class CultivationClient {
     private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(
             ResourceLocation.fromNamespaceAndPath("tutienvn", "cultivation"));
@@ -41,7 +44,9 @@ public final class CultivationClient {
     private static void onClientTick(TickEvent.ClientTickEvent.Post event) {
         while (OPEN_SCREEN.consumeClick()) {
             Minecraft minecraft = Minecraft.getInstance();
-            if (minecraft.player != null) {
+            if (minecraft.player != null
+                    && minecraft.gameMode != null
+                    && minecraft.gameMode.getPlayerMode() == GameType.SURVIVAL) {
                 CultivationNetwork.requestRefresh();
                 minecraft.setScreen(new CultivationScreen());
             }
@@ -52,61 +57,67 @@ public final class CultivationClient {
         event.getLayeredDraw().add(ForgeLayeredDraw.VANILLA_ROOT, HUD_ID, CultivationClient::renderHud);
     }
 
-    private static void renderHud(GuiGraphics graphics, DeltaTracker deltaTracker) {
-        Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player == null || minecraft.screen != null || minecraft.gameMode == null
-                || minecraft.gameMode.getPlayerMode() != GameType.SURVIVAL) return;
+    private static void renderHud(GuiGraphics g, DeltaTracker deltaTracker) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.screen != null || mc.gameMode == null
+                || mc.gameMode.getPlayerMode() != GameType.SURVIVAL) return;
 
-        var player = minecraft.player;
-        int x = 9;
-        int y = 9;
-        int width = 178;
-        int height = 58;
+        var player = mc.player;
+        final int x = 9, y = 9, w = 202, h = 76;
+        final int gold = 0xFFE5C47D;
+        final int mutedGold = 0xFF8D7044;
 
-        // Compact fantasy status card. The vanilla hotbar, crosshair and inventory remain untouched.
-        graphics.fill(x + 2, y + 3, x + width + 2, y + height + 3, 0x44000000);
-        graphics.fill(x, y, x + width, y + height, 0xC9101724);
-        graphics.fill(x, y, x + width, y + 1, 0xFFE0B96C);
-        graphics.fill(x, y + height - 1, x + width, y + height, 0xFF8C6B3E);
-        graphics.fill(x, y, x + 1, y + height, 0xFF8C6B3E);
-        graphics.fill(x + width - 1, y, x + width, y + height, 0xFF8C6B3E);
+        // Shadow, layered dark glass and fine double frame.
+        g.fill(x + 3, y + 4, x + w + 3, y + h + 4, 0x50000000);
+        g.fill(x, y, x + w, y + h, 0xD9101723);
+        g.fill(x + 2, y + 2, x + w - 2, y + h - 2, 0xA91B2938);
+        g.fill(x, y, x + w, y + 2, gold);
+        g.fill(x, y + h - 2, x + w, y + h, mutedGold);
+        g.fill(x, y, x + 2, y + h, mutedGold);
+        g.fill(x + w - 2, y, x + w, y + h, mutedGold);
+        g.fill(x + 7, y + 7, x + w - 7, y + 8, 0x665E7890);
 
-        // Dao seal emblem.
-        graphics.fill(x + 7, y + 8, x + 34, y + 35, 0xFF25364A);
-        graphics.fill(x + 8, y + 9, x + 33, y + 10, 0xFFD6B36B);
-        graphics.drawCenteredString(minecraft.font, Component.literal("道"), x + 20, y + 15, 0xFFFFE0A0);
+        // Seal medallion.
+        g.fill(x + 8, y + 12, x + 42, y + 46, 0xFF101B2A);
+        g.fill(x + 9, y + 13, x + 41, y + 14, gold);
+        g.fill(x + 9, y + 44, x + 41, y + 45, mutedGold);
+        g.drawCenteredString(mc.font, Component.literal("道"), x + 25, y + 20, 0xFFFFE5A8);
 
+        String playerName = player.getName().getString();
         String realm = CultivationRealms.name(CultivationClientData.realm());
-        graphics.drawString(minecraft.font, Component.literal(player.getName().getString()),
-                x + 41, y + 7, 0xFFF2E7CF, false);
-        graphics.drawString(minecraft.font, Component.literal(realm),
-                x + 41, y + 19, 0xFFFFD27A, false);
+        g.drawString(mc.font, Component.literal(playerName), x + 50, y + 8, 0xFFF4EAD5, false);
+        g.drawString(mc.font, Component.literal(realm + " · Tầng " + CultivationClientData.stage()),
+                x + 50, y + 20, gold, false);
 
-        int barX = x + 41;
-        int barWidth = 128;
-        drawBar(graphics, barX, y + 31, barWidth, 5,
+        // Health and Qi have both a label and a proportional bar.
+        int barX = x + 50, barW = 142;
+        drawBar(g, barX, y + 34, barW, 6,
                 player.getHealth() / Math.max(1.0F, player.getMaxHealth()),
-                0xFFE15B59, 0xFF48252C);
-        graphics.drawString(minecraft.font,
-                Component.literal("Sinh lực " + Math.round(player.getHealth()) + "/" + Math.round(player.getMaxHealth())),
-                barX, y + 37, 0xFFE9D9D0, false);
+                0xFFE65D61, 0xFF48242D);
+        g.drawString(mc.font, Component.literal("Sinh lực  " + Math.round(player.getHealth())
+                + "/" + Math.round(player.getMaxHealth())), barX, y + 42, 0xFFEBD9D5, false);
 
-        double qiRatio = CultivationClientData.qi()
-                / (double) Math.max(1L, CultivationClientData.required());
-        drawBar(graphics, barX, y + 48, barWidth, 5, qiRatio, 0xFF45C5D8, 0xFF193B4C);
-        graphics.drawString(minecraft.font,
-                Component.literal("Linh khí " + CultivationClientData.qi() + "/" + CultivationClientData.required()),
-                x + 7, y + 42, 0xFF9DEBFA, false);
-        graphics.drawString(minecraft.font,
-                Component.literal("Đói " + player.getFoodData().getFoodLevel() + "  Giáp " + player.getArmorValue()),
-                x + 41, y + 54, 0xFFC8D2DE, false);
+        double qi = CultivationClientData.qi();
+        double required = Math.max(1L, CultivationClientData.required());
+        drawBar(g, barX, y + 54, barW, 6, qi / required, 0xFF48C6D5, 0xFF193C4A);
+        g.drawString(mc.font, Component.literal("Linh khí  " + CultivationClientData.qi()
+                + "/" + CultivationClientData.required()), barX, y + 62, 0xFFA5EAF0, false);
+
+        // Bottom strip: only real vanilla values, no invented character stats.
+        g.fill(x + 8, y + 70, x + w - 8, y + 71, 0x557F9BAE);
+        g.drawString(mc.font, Component.literal("Đói " + player.getFoodData().getFoodLevel()
+                + "/20"), x + 12, y + 61, 0xFFD9CBAE, false);
+        g.drawString(mc.font, Component.literal("Giáp " + player.getArmorValue()),
+                x + 12, y + 70, 0xFFBFCBDA, false);
     }
 
-    private static void drawBar(GuiGraphics graphics, int x, int y, int width, int height,
+    private static void drawBar(GuiGraphics g, int x, int y, int width, int height,
                                 double progress, int fillColor, int backgroundColor) {
-        graphics.fill(x, y, x + width, y + height, backgroundColor);
-        int filled = (int) Math.round(width * Math.max(0.0D, Math.min(1.0D, progress)));
-        if (filled > 0) graphics.fill(x, y, x + filled, y + height, fillColor);
-        graphics.fill(x, y, x + width, y + 1, 0x557FFFFF);
+        g.fill(x, y, x + width, y + height, 0xFF090F18);
+        g.fill(x + 1, y + 1, x + width - 1, y + height - 1, backgroundColor);
+        int innerWidth = width - 2;
+        int filled = (int) Math.round(innerWidth * Math.max(0.0D, Math.min(1.0D, progress)));
+        if (filled > 0) g.fill(x + 1, y + 1, x + 1 + filled, y + height - 1, fillColor);
+        g.fill(x + 1, y + 1, x + width - 1, y + 2, 0x558FFFFFFF);
     }
 }
