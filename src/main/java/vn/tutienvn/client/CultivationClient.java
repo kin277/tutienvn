@@ -118,6 +118,6 @@ public final class CultivationClient {
         int innerWidth = width - 2;
         int filled = (int) Math.round(innerWidth * Math.max(0.0D, Math.min(1.0D, progress)));
         if (filled > 0) g.fill(x + 1, y + 1, x + 1 + filled, y + height - 1, fillColor);
-        g.fill(x + 1, y + 1, x + width - 1, y + 2, 0x558FFFFFFF);
+        g.fill(x + 1, y + 1, x + width - 1, y + 2, 0x558FFFFF);
     }
 }
