@@ -13,7 +13,6 @@ import net.minecraftforge.common.util.LazyOptional;
 import net.minecraftforge.common.capabilities.ICapabilitySerializable;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.CommandSourceStack;
 
 @Mod.EventBusSubscriber(modid = "tutienvn")
 public final class CultivationEvents {
@@ -61,7 +60,6 @@ public final class CultivationEvents {
         event.getDispatcher().register(Commands.literal("tutienvn")
                 .then(Commands.literal("status").executes(context -> {
                     Player player = context.getSource().getPlayerOrException();
-                    CultivationCapability.INSTANCE.getClass();
                     player.getCapability(CultivationCapability.INSTANCE).ifPresent(data -> {
                         String realm = CultivationRealms.name(data.realmIndex());
                         player.displayClientMessage(Component.literal(
