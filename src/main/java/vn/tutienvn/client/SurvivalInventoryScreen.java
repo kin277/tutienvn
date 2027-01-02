@@ -8,8 +8,14 @@ import net.minecraft.world.entity.player.Player;
 import vn.tutienvn.cultivation.CultivationClientData;
 import vn.tutienvn.cultivation.CultivationRealms;
 
-/** Survival-only extension of vanilla inventory; all vanilla slots remain active. */
+/**
+ * Survival inventory extension. Vanilla inventory slots and click handling
+ * remain provided by InventoryScreen; the side panels add cultivation menus.
+ */
 public final class SurvivalInventoryScreen extends InventoryScreen {
+    private static final String[] TABS = {
+            "Tổng quan", "Tu luyện", "Trang bị", "Công pháp", "Đột phá"
+    };
     private final int tab;
 
     public SurvivalInventoryScreen(Player player) { this(player, 0); }
@@ -19,82 +25,124 @@ public final class SurvivalInventoryScreen extends InventoryScreen {
         this.tab = tab;
     }
 
+    private int menuX() { return Math.max(4, leftPos - 158); }
+    private int panelY() { return Math.max(4, topPos - 2); }
+    private int detailX() { return Math.min(width - 202, leftPos + 182); }
+
     @Override
     protected void init() {
         super.init();
-        int panelX = Math.max(4, leftPos - 150);
-        int panelY = topPos + 5;
-        String[] names = {"Tổng quan", "Tu luyện", "Trang bị", "Công pháp", "Đột phá"};
-        for (int i = 0; i < names.length; i++) {
+        int px = menuX();
+        int py = panelY();
+        for (int i = 0; i < TABS.length; i++) {
             final int selected = i;
-            addRenderableWidget(Button.builder(Component.literal(names[i]), b -> {
-                if (minecraft.player != null) minecraft.setScreen(new SurvivalInventoryScreen(minecraft.player, selected));
-            }).bounds(panelX + 5, panelY + 7 + i * 25, 136, 20).build());
+            addRenderableWidget(Button.builder(Component.literal((i == tab ? "◆ " : "◇ ") + TABS[i]), b -> {
+                if (minecraft.player != null) {
+                    minecraft.setScreen(new SurvivalInventoryScreen(minecraft.player, selected));
+                }
+            }).bounds(px + 7, py + 34 + i * 27, 142, 21).build());
         }
     }
 
     @Override
     protected void renderBg(GuiGraphics g, float partialTick, int mouseX, int mouseY) {
         super.renderBg(g, partialTick, mouseX, mouseY);
-        int panelX = Math.max(4, leftPos - 150);
-        int panelY = topPos + 5;
-        g.fill(panelX, panelY, panelX + 146, panelY + 206, 0xE5101723);
-        g.fill(panelX, panelY, panelX + 146, panelY + 2, 0xFFE5C47D);
-        g.fill(panelX, panelY + 204, panelX + 146, panelY + 206, 0xFF8D7044);
-        g.fill(panelX, panelY, panelX + 2, panelY + 206, 0xFF8D7044);
-        g.fill(panelX + 144, panelY, panelX + 146, panelY + 206, 0xFF8D7044);
+        int px = menuX();
+        int py = panelY();
+        int dx = detailX();
+
+        drawPanel(g, px, py, 156, 190);
+        drawPanel(g, dx, py, 198, 190);
+
+        g.drawString(font, Component.literal("TU TIÊN"), px + 12, py + 10, 0xFFFFD889);
+        g.drawString(font, Component.literal("NHÂN VẬT"), dx + 12, py + 10, 0xFFFFD889);
+        g.fill(px + 8, py + 27, px + 148, py + 28, 0xFF6E604A);
+        g.fill(dx + 8, py + 27, dx + 190, py + 28, 0xFF6E604A);
+    }
+
+    private static void drawPanel(GuiGraphics g, int x, int y, int w, int h) {
+        g.fill(x + 2, y + 3, x + w + 2, y + h + 3, 0x50000000);
+        g.fill(x, y, x + w, y + h, 0xE5101723);
+        g.fill(x + 1, y + 1, x + w - 1, y + h - 1, 0xD91B2938);
+        g.fill(x, y, x + w, y + 2, 0xFFE5C47D);
+        g.fill(x, y + h - 2, x + w, y + h, 0xFF8D7044);
+        g.fill(x, y, x + 2, y + h, 0xFF8D7044);
+        g.fill(x + w - 2, y, x + w, y + h, 0xFF8D7044);
     }
 
     @Override
     protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
         super.renderLabels(g, mouseX, mouseY);
-        int panelX = Math.max(4, leftPos - 150);
-        int panelY = 5;
+        int px = menuX() - leftPos;
+        int py = panelY() - topPos;
+        int dx = detailX() - leftPos;
         String heading = switch (tab) {
             case 1 -> "Trạng thái tu luyện";
             case 2 -> "Trang bị hiện tại";
-            case 3 -> "Công pháp";
-            case 4 -> "Đột phá cảnh giới";
-            default -> "Thông tin nhân vật";
+            case 3 -> "Công pháp và kỹ năng";
+            case 4 -> "Tiến độ đột phá";
+            default -> "Thông tin cơ bản";
         };
-        int textX = panelX + 8 - leftPos;
-        g.drawString(font, Component.literal("TU TIÊN · NHÂN VẬT"), textX, panelY + 139, 0xFFFFD889);
-        g.drawString(font, Component.literal(heading), textX, panelY + 151, 0xFFE9E1D2);
-        String line1;
-        String line2;
-        String line3;
-        switch (tab) {
-            case 1 -> {
-                line1 = "Cảnh giới: " + CultivationRealms.name(CultivationClientData.realm());
-                line2 = "Tiểu cảnh: " + CultivationClientData.stage();
-                line3 = "Linh khí: " + CultivationClientData.qi() + "/" + CultivationClientData.required();
-            }
-            case 2 -> {
-                var p = minecraft.player;
-                line1 = "Tay chính: " + p.getMainHandItem().getHoverName().getString();
-                line2 = "Tay phụ: " + p.getOffhandItem().getHoverName().getString();
-                line3 = "Giáp: " + p.getArmorValue();
-            }
-            case 3 -> {
-                line1 = "Chưa trang bị công pháp.";
-                line2 = "Mục công pháp sẽ kết nối";
-                line3 = "với hệ thống kỹ năng sau.";
-            }
-            case 4 -> {
-                line1 = "Cảnh giới hiện tại:";
-                line2 = CultivationRealms.name(CultivationClientData.realm());
-                line3 = "Tích đủ linh khí để đột phá.";
-            }
-            default -> {
-                var p = minecraft.player;
-                line1 = "Sinh lực: " + Math.round(p.getHealth()) + "/" + Math.round(p.getMaxHealth());
-                line2 = "Cấp kinh nghiệm: " + p.experienceLevel;
-                line3 = "Tọa độ: " + p.blockPosition().getX() + ", " + p.blockPosition().getY()
-                        + ", " + p.blockPosition().getZ();
-            }
+        g.drawString(font, Component.literal("DANH MỤC"), px + 12, py + 20, 0xFF9DB6C9);
+        g.drawString(font, Component.literal(heading), dx + 12, py + 37, 0xFFE9E1D2);
+
+        Player p = minecraft.player;
+        if (p == null) return;
+        String[] rows = switch (tab) {
+            case 1 -> new String[] {
+                    "Cảnh giới: " + CultivationRealms.name(CultivationClientData.realm()),
+                    "Tiểu cảnh: " + CultivationClientData.stage(),
+                    "Linh khí: " + CultivationClientData.qi() + " / " + CultivationClientData.required(),
+                    "Tĩnh tọa: Shift + đứng yên"
+            };
+            case 2 -> new String[] {
+                    "Tay chính: " + shortName(p.getMainHandItem().getHoverName().getString()),
+                    "Tay phụ: " + shortName(p.getOffhandItem().getHoverName().getString()),
+                    "Giáp: " + p.getArmorValue(),
+                    "Kinh nghiệm: cấp " + p.experienceLevel
+            };
+            case 3 -> new String[] {
+                    "Công pháp đang tu: Chưa chọn",
+                    "Kỹ năng chủ động: Chưa mở khóa",
+                    "Kỹ năng bị động: Chưa mở khóa",
+                    "Hệ thống công pháp đang phát triển"
+            };
+            case 4 -> new String[] {
+                    "Cảnh giới: " + CultivationRealms.name(CultivationClientData.realm()),
+                    "Linh khí hiện có: " + CultivationClientData.qi(),
+                    "Linh khí cần: " + CultivationClientData.required(),
+                    "Dùng /tutienvn breakthrough"
+            };
+            default -> new String[] {
+                    "Sinh lực: " + Math.round(p.getHealth()) + "/" + Math.round(p.getMaxHealth()),
+                    "Cảnh giới: " + CultivationRealms.name(CultivationClientData.realm()),
+                    "Cấp kinh nghiệm: " + p.experienceLevel,
+                    "Tọa độ: " + p.blockPosition().getX() + ", " + p.blockPosition().getY()
+                            + ", " + p.blockPosition().getZ()
+            };
+        };
+        int lineY = py + 56;
+        for (String line : rows) {
+            g.drawString(font, Component.literal(line), dx + 12, lineY, 0xFFD8E4EE);
+            lineY += 17;
         }
-        g.drawString(font, Component.literal(line1), textX, panelY + 166, 0xFFD8E4EE);
-        g.drawString(font, Component.literal(line2), textX, panelY + 178, 0xFFD8E4EE);
-        g.drawString(font, Component.literal(line3), textX, panelY + 190, 0xFFD8E4EE);
+
+        if (tab == 1 || tab == 4) {
+            int bx = dx + 12;
+            int by = py + 132;
+            int bw = 172;
+            g.fill(bx, by, bx + bw, by + 7, 0xFF090F18);
+            double progress = Math.min(1.0D, CultivationClientData.qi()
+                    / (double)Math.max(1L, CultivationClientData.required()));
+            g.fill(bx + 1, by + 1, bx + 1 + (int)((bw - 2) * progress), by + 6, 0xFF48C6D5);
+            g.drawString(font, Component.literal("TIẾN ĐỘ LINH KHÍ"), bx, by + 13, 0xFFA5EAF0);
+        } else if (tab == 0) {
+            g.drawString(font, Component.literal("Sinh tồn · Tu luyện · Khám phá"), dx + 12,
+                    py + 132, 0xFFB9C7D5);
+        }
+    }
+
+    private static String shortName(String value) {
+        return value.length() > 19 ? value.substring(0, 18) + "…" : value;
     }
 }
