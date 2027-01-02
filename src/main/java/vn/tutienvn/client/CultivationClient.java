@@ -77,7 +77,7 @@ public final class CultivationClient {
         graphics.drawCenteredString(minecraft.font, Component.literal("道"), x + 20, y + 15, 0xFFFFE0A0);
 
         String realm = CultivationRealms.name(CultivationClientData.realm());
-        graphics.drawString(minecraft.font, Component.literal(player.getGameProfile().getName()),
+        graphics.drawString(minecraft.font, Component.literal(player.getName().getString()),
                 x + 41, y + 7, 0xFFF2E7CF, false);
         graphics.drawString(minecraft.font, Component.literal(realm),
                 x + 41, y + 19, 0xFFFFD27A, false);
